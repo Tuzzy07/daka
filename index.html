@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>我的打卡</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand"><span class="brand-logo"><i class="ic" data-icon="target"></i></span>我的打卡</div>
+      <nav class="sidebar-nav">
+        <button class="tab" data-tab="home"><i class="ic" data-icon="home"></i><span>主页</span></button>
+        <button class="tab" data-tab="goals"><i class="ic" data-icon="target"></i><span>目标</span></button>
+        <button class="tab" data-tab="stats"><i class="ic" data-icon="chart"></i><span>统计</span></button>
+        <button class="tab" data-tab="settings"><i class="ic" data-icon="settings"></i><span>设置</span></button>
+      </nav>
+      <div class="sidebar-foot"><span id="sideModeBadge" class="badge local">体验模式</span></div>
+    </aside>
+
+    <div class="app-main">
+      <header class="topbar">
+        <div class="topbar-inner">
+          <div class="brand">我的打卡</div>
+          <div id="modeBadge" class="badge local">体验模式</div>
+        </div>
+      </header>
+
+      <main id="main"></main>
+
+      <nav class="tabbar">
+        <button class="tab active" data-tab="home"><i class="ic" data-icon="home"></i><span>主页</span></button>
+        <button class="tab" data-tab="goals"><i class="ic" data-icon="target"></i><span>目标</span></button>
+        <button class="tab" data-tab="stats"><i class="ic" data-icon="chart"></i><span>统计</span></button>
+        <button class="tab" data-tab="settings"><i class="ic" data-icon="settings"></i><span>设置</span></button>
+      </nav>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <div id="modalRoot"></div>
+
+  <script src="js/icons.js"></script>
+  <script src="vendor/supabase.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
