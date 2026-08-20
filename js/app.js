@@ -320,16 +320,30 @@
       '</div></div>';
   }
 
+  function optimisticTaskList(card, index) {
+    const slots = card.querySelectorAll('.task-list, .empty');
+    let slot = slots[index];
+    if (slot && slot.classList.contains('task-list')) return slot;
+    const list = document.createElement('div');
+    list.className = 'task-list';
+    if (slot && slot.parentNode) slot.replaceWith(list);
+    return list;
+  }
+
   async function addCustom() {
     const inp = $('#customInput');
     if (!inp) return;
     const v = inp.value.trim();
     if (!v) return;
+    inp.value = '';
+    const list = optimisticTaskList(inp.closest('.card'), 0);
+    list.insertAdjacentHTML('beforeend',
+      '<div class="task"><button class="check"></button><span class="task-title">' + esc(v) + '</span></div>');
     try {
       await Store.addCustomTask({ date: state.date, title: v });
       toast('已添加');
       await renderCurrent();
-    } catch (e) { toast(errMsg(e)); }
+    } catch (e) { toast(errMsg(e)); await renderCurrent(); }
   }
 
   async function addTemp() {
@@ -337,11 +351,37 @@
     if (!inp) return;
     const v = inp.value.trim();
     if (!v) return;
+    inp.value = '';
+    const list = optimisticTaskList(inp.closest('.card'), 1);
+    list.insertAdjacentHTML('beforeend',
+      '<div class="task"><button class="check"></button><span class="task-title">' + esc(v) + '</span><em class="muted">刚刚</em></div>');
     try {
       await Store.addTempTask({ title: v });
       toast('已添加');
       await renderCurrent();
-    } catch (e) { toast(errMsg(e)); }
+    } catch (e) { toast(errMsg(e)); await renderCurrent(); }
+  }
+
+  function updateGoalCardOptimistic(goalId, amt, note, g) {
+    const btn = main.querySelector('[data-add-rec="' + goalId + '"]');
+    const card = btn && btn.closest('.goal');
+    if (!card) return;
+    const meta = card.querySelector('.goal-meta');
+    const m = meta ? meta.textContent.match(/今日\s*([\d.]+)/) : null;
+    const cur = m ? Number(m[1]) : 0;
+    const unit = g.unit || '';
+    const target = g.target || 0;
+    const newCur = cur + amt;
+    const pct = target > 0 ? Math.min(100, Math.round(newCur / target * 100)) : 0;
+    if (meta) meta.textContent = '今日 ' + fmtNum(newCur) + unit +
+      (target > 0 ? ' / 目标 ' + fmtNum(target) + unit + '（' + pct + '%）' : '');
+    const fill = card.querySelector('.fill');
+    if (fill) fill.style.width = pct + '%';
+    const entry = '<div class="entry"><span>+' + fmtNum(amt) + esc(unit) +
+      (note ? ' · ' + esc(note) : '') + ' <em>刚刚</em></span></div>';
+    const entries = card.querySelector('.entries');
+    if (entries) entries.insertAdjacentHTML('beforeend', entry);
+    else card.insertAdjacentHTML('beforeend', '<div class="entries">' + entry + '</div>');
   }
 
   async function openRecordModal(goalId) {
@@ -357,12 +397,14 @@
     $('#recSave').onclick = async () => {
       const amt = num($('#recAmount').value);
       if (amt <= 0) { toast('请输入大于 0 的数量'); return; }
+      const note = $('#recNote').value.trim();
+      closeModal();
+      updateGoalCardOptimistic(g.id, amt, note, g);
       try {
-        await Store.addRecord({ goal_id: g.id, date: state.date, amount: amt, note: $('#recNote').value.trim() });
-        closeModal();
+        await Store.addRecord({ goal_id: g.id, date: state.date, amount: amt, note });
         toast('打卡成功 ✓');
         await renderCurrent();
-      } catch (e) { toast(errMsg(e)); }
+      } catch (e) { toast(errMsg(e)); await renderCurrent(); }
     };
   }
 
@@ -408,16 +450,28 @@
     $('#mgAdd').onclick = async () => {
       const name = $('#mgName').value.trim();
       if (!name) { toast('请填写目标名称'); return; }
+      const unit = $('#mgUnit').value.trim();
+      const target = num($('#mgTarget').value);
+      $('#mgName').value = '';
+      $('#mgUnit').value = '';
+      $('#mgTarget').value = '';
+      const wrap = document.querySelector('.mgoals');
+      if (wrap) {
+        const empty = wrap.querySelector('.empty');
+        if (empty) empty.remove();
+        wrap.insertAdjacentHTML('beforeend',
+          '<div class="mgoal" data-gid="tmp">' +
+          '<input class="mg-name" value="' + esc(name) + '" placeholder="名称">' +
+          '<input class="mg-unit" value="' + esc(unit) + '" placeholder="单位">' +
+          '<input class="mg-target" type="number" min="0" step="0.1" value="' + esc(target ? String(target) : '') + '">' +
+          '<button class="btn sm danger">删除</button></div>');
+      }
       try {
-        await Store.addFixedGoal({
-          name,
-          unit: $('#mgUnit').value.trim(),
-          target: num($('#mgTarget').value)
-        });
+        await Store.addFixedGoal({ name, unit, target });
         toast('已添加');
         await openManageGoals();
         await renderCurrent();
-      } catch (e) { toast(errMsg(e)); }
+      } catch (e) { toast(errMsg(e)); await openManageGoals(); await renderCurrent(); }
     };
   }
 
@@ -918,10 +972,22 @@
 
     const toggleCustom = ev.target.closest('[data-toggle-custom]');
     if (toggleCustom) {
-      const task = await Store.getCustomTasks(state.date).catch(() => []);
-      const it = task.find(x => x.id === toggleCustom.dataset.toggleCustom);
-      try { await Store.toggleCustomTask(toggleCustom.dataset.toggleCustom, it ? !it.done : true); await renderCurrent(); }
-      catch (e) { toast(errMsg(e)); }
+      const row = toggleCustom.closest('.task');
+      const turningOn = row ? !row.classList.contains('done') : true;
+      if (row) {
+        row.classList.toggle('done', turningOn);
+        toggleCustom.classList.toggle('on', turningOn);
+        toggleCustom.innerHTML = turningOn ? I('check') : '';
+      }
+      try { await Store.toggleCustomTask(toggleCustom.dataset.toggleCustom, turningOn); await renderCurrent(); }
+      catch (e) {
+        if (row) {
+          row.classList.toggle('done', !turningOn);
+          toggleCustom.classList.toggle('on', !turningOn);
+          toggleCustom.innerHTML = !turningOn ? I('check') : '';
+        }
+        toast(errMsg(e));
+      }
       return;
     }
 
@@ -936,10 +1002,22 @@
 
     const toggleTemp = ev.target.closest('[data-toggle-temp]');
     if (toggleTemp) {
-      const tasks = await Store.getTempTasks().catch(() => []);
-      const it = tasks.find(x => x.id === toggleTemp.dataset.toggleTemp);
-      try { await Store.toggleTempTask(toggleTemp.dataset.toggleTemp, it ? !it.done : true); await renderCurrent(); }
-      catch (e) { toast(errMsg(e)); }
+      const row = toggleTemp.closest('.task');
+      const turningOn = row ? !row.classList.contains('done') : true;
+      if (row) {
+        row.classList.toggle('done', turningOn);
+        toggleTemp.classList.toggle('on', turningOn);
+        toggleTemp.innerHTML = turningOn ? I('check') : '';
+      }
+      try { await Store.toggleTempTask(toggleTemp.dataset.toggleTemp, turningOn); await renderCurrent(); }
+      catch (e) {
+        if (row) {
+          row.classList.toggle('done', !turningOn);
+          toggleTemp.classList.toggle('on', !turningOn);
+          toggleTemp.innerHTML = !turningOn ? I('check') : '';
+        }
+        toast(errMsg(e));
+      }
       return;
     }
 
