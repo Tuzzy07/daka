@@ -686,15 +686,15 @@
       '<div class="card ' + (mode === 'cloud' ? '' : 'hidden') + '"><div class="sec-title">云端设置</div>' +
       '<label>项目地址（Supabase Project URL）</label>' +
       '<input id="cfgUrl" placeholder="https://xxxxxxxx.supabase.co" value="' + esc(cfg.url || '') + '">' +
-      '<label>匿名密钥（anon public key）</label>' +
-      '<textarea id="cfgKey" rows="3" placeholder="eyJhbGciOi...">' + esc(cfg.key || '') + '</textarea>' +
+      '<label>匿名密钥（anon / publishable key）</label>' +
+      '<textarea id="cfgKey" rows="3" placeholder="eyJ... 或 sb_publishable_...">' + esc(cfg.key || '') + '</textarea>' +
       '<div class="row wrap"><button class="btn primary" id="saveCfg">保存配置</button><button class="btn ghost" id="testCfg">测试连接</button></div>' +
       '<p class="muted" id="cfgMsg">' + (cloud ? '已保存，可点「测试连接」验证。' : '还未保存，按「使用说明.md」填好后保存。') + '</p>' +
       '</div>' +
       '<div class="card ' + (mode === 'cloud' ? '' : 'hidden') + '"><div class="sec-title">我的账号</div>' +
       (state.user
         ? '<p>已登录：<b>' + esc(state.user.email || '') + '</b></p><br><button class="btn ghost" id="logout">' + I('logout') + ' 退出登录</button>'
-        : '<p class="muted">云端模式需要先注册/登录，才能在手机和电脑间同步数据。</p>') +
+        : '<p class="muted">云端模式需要先注册/登录，才能在手机和电脑间同步数据。</p><br><button class="btn primary block" id="goAuth">注册 / 登录</button>') +
       '</div>' +
       '<div class="card"><div class="sec-title">数据管理</div>' +
       '<div class="row wrap">' +
@@ -766,6 +766,8 @@
         await renderCurrent();
       } catch (e) { toast(errMsg(e)); }
     };
+    const ga = $('#goAuth');
+    if (ga) ga.onclick = () => showTab('home');
     $('#btnExport').onclick = doExport;
     $('#btnImport').onclick = () => $('#importFile').click();
     const fi = $('#importFile');

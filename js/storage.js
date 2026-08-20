@@ -19,21 +19,37 @@ const Store = (() => {
 
   function num(v) { const n = Number(v); return Number.isFinite(n) ? n : 0; }
 
+  function getDefaults() {
+    const d = window.CLOUD_DEFAULTS;
+    if (!d || !d.url || !d.key) return null;
+    const url = String(d.url).trim();
+    const key = String(d.key).trim();
+    if (url.indexOf('https://') !== 0) return null;
+    if (key.indexOf('eyJ') !== 0 && key.indexOf('sb_publishable_') !== 0) return null;
+    if (url.length < 20 || key.length < 20) return null;
+    return { url, key };
+  }
+
   /* ---------- 模式 / 配置 ---------- */
   function getMode() { return mode; }
   function setMode(m) { mode = m; localStorage.setItem(MODE_KEY, m); }
-  function getConfig() { return cfg; }
+  function getConfig() {
+    if (cfg && cfg.url && cfg.key) return cfg;
+    return getDefaults();
+  }
   function setConfig(c) { cfg = c; localStorage.setItem(CFG_KEY, JSON.stringify(c)); }
   function isCloudReady() {
-    return mode === 'cloud' && !!(cfg && cfg.url && cfg.key);
+    const c = getConfig();
+    return mode === 'cloud' && !!(c && c.url && c.key);
   }
   function getClient() { return supabase; }
 
   async function initCloud() {
     if (!isCloudReady()) return { ok: false, msg: '请先在设置中填写云端配置' };
     try {
-      const url = cfg.url.trim().replace(/\/+$/, '');
-      const key = cfg.key.trim();
+      const c = getConfig();
+      const url = c.url.replace(/\/+$/, '');
+      const key = c.key;
       supabase = window.supabase.createClient(url, key);
       const { data, error } = await supabase.auth.getSession();
       if (error) throw error;
